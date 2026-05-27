@@ -1,0 +1,26 @@
+# Personality of the bot — kept as a ConfigMap so it is versioned and
+# mounted read-only into the pod at /personality. The pod's boot.sh
+# concatenates SOUL.md + TOOLS.md into a single system-prompt.txt at
+# startup, so changing personality is just kubectl apply + restart.
+#
+# Use the examples in examples/ as a starting point.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: personality
+  namespace: claude-code-${BOT_NAME}
+data:
+  SOUL.md: |
+    # Personality
+
+    You are an assistant.
+    Replace this with the actual SOUL.md for ${BOT_NAME}.
+
+    See examples/soul-example.md for a longer template.
+
+  TOOLS.md: |
+    # Tools
+
+    List the tools, integrations, and capabilities this bot has access to.
+    See examples/tools-example.md for a longer template.

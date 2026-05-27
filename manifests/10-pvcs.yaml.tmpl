@@ -1,0 +1,44 @@
+# Persistent storage for one bot.
+#
+# The workspace PV is where the bot's working files live: SOUL.md, TOOLS.md,
+# system-prompt.txt, scripts/, and anything the bot writes during a session.
+# It survives pod restarts so the bot keeps its memory.
+#
+# Path on the host:   ${HOST_WORKSPACE_PATH}/${BOT_NAME}/workspace
+# Capacity:           ${WORKSPACE_SIZE} (default 5Gi)
+# Reclaim policy:     Retain — if the PVC is deleted, the on-disk data stays
+#                     until you remove it by hand. Cheap protection against
+#                     accidental "kubectl delete pvc".
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: cc-${BOT_NAME}-workspace
+spec:
+  capacity:
+    storage: ${WORKSPACE_SIZE}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-manual
+  local:
+    path: ${HOST_WORKSPACE_PATH}/${BOT_NAME}/workspace
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [${NODE_NAME}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: workspace-pvc
+  namespace: claude-code-${BOT_NAME}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-manual
+  resources:
+    requests:
+      storage: ${WORKSPACE_SIZE}
+  volumeName: cc-${BOT_NAME}-workspace

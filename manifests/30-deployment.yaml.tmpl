@@ -1,0 +1,91 @@
+# Deployment for one Claude Code bot.
+#
+# Design notes:
+#   - Single replica. Claude Code maintains in-process state (session, context
+#     window, scratch files in workspace). Two replicas writing the same
+#     workspace will corrupt each other.
+#   - hostNetwork is OPT-IN. Most fleets don't need it. Enable only if your
+#     bot must reach services bound to the node's loopback (e.g. an MCP server
+#     on the host) — and accept that hostNetwork means the pod sees the host's
+#     real IP and ports.
+#   - Liveness probe pgreps for the bridge process. If the bridge dies
+#     (Telegram disconnect, OOM, etc.), Kubernetes kills the pod and the
+#     Deployment recreates it with the workspace intact.
+#   - Resource limits are generous defaults; tune per bot. Claude Code is not
+#     CPU-heavy, but workspace I/O + Node + the LLM SDK can use 1-2 GiB
+#     during active sessions.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${BOT_NAME}-claude-code
+  namespace: claude-code-${BOT_NAME}
+spec:
+  replicas: 1
+  strategy:
+    # Recreate (not RollingUpdate) — workspace is ReadWriteOnce; a new pod
+    # cannot mount it until the old one releases it.
+    type: Recreate
+  selector:
+    matchLabels:
+      app: claude-code
+      bot: ${BOT_NAME}
+  template:
+    metadata:
+      labels:
+        app: claude-code
+        bot: ${BOT_NAME}
+    spec:
+      # hostNetwork: true        # Uncomment only if explicitly needed.
+      # dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: bot
+          image: ${BOT_IMAGE}
+          imagePullPolicy: ${IMAGE_PULL_POLICY}
+          envFrom:
+            - secretRef:
+                name: ${BOT_NAME}-env
+          volumeMounts:
+            - name: workspace
+              mountPath: /home/claude/app/workspace
+            - name: personality
+              mountPath: /personality
+              readOnly: true
+            - name: claude-home
+              mountPath: /home/claude/.claude
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "100m"
+            limits:
+              memory: "${MEMORY_LIMIT}"
+              cpu: "${CPU_LIMIT}"
+          livenessProbe:
+            exec:
+              command: ["pgrep", "-f", "${LIVENESS_PROCESS_PATTERN}"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command: ["pgrep", "-f", "${LIVENESS_PROCESS_PATTERN}"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: workspace
+          persistentVolumeClaim:
+            claimName: workspace-pvc
+        - name: personality
+          configMap:
+            name: personality
+        - name: claude-home
+          # The CLI's local state (sessions, cache) does NOT need to survive
+          # restarts. emptyDir is fine and gets garbage-collected by the kubelet.
+          emptyDir: {}
+        - name: tmp
+          # tmpfs so workspace writes don't accidentally end up in /tmp and
+          # bloat the node's root partition.
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi

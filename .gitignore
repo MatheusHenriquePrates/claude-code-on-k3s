@@ -1,0 +1,11 @@
+manifests/generated/
+*.secret.yaml
+secret.yaml
+!manifests/40-secret.example.yaml
+.env
+.env.*
+!.env.example
+*.bak
+*.swp
+*.log
+.DS_Store
