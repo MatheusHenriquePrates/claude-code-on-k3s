@@ -1,142 +1,173 @@
-# claude-code-on-k3s
+<p align="center">
+  <a href="#-portugu%C3%AAs"><img src="https://img.shields.io/badge/-PT--BR-39d353?style=for-the-badge&labelColor=0d1117" alt="PT-BR"/></a>
+  &nbsp;
+  <a href="#-english"><img src="https://img.shields.io/badge/-EN-58a6ff?style=for-the-badge&labelColor=0d1117" alt="EN"/></a>
+</p>
 
-A Kubernetes template for running a fleet of [Claude Code](https://claude.com/claude-code) bots — **one bot per namespace, one Deployment per bot**, with persistent workspace, personality-as-code via ConfigMap, and a `boot.sh` entrypoint that rebuilds the system prompt at every restart.
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=slice&color=0:0d1117,100:39d353&height=180&section=header&text=claude-code-on-k3s&fontSize=34&fontColor=ffffff&animation=fadeIn&fontAlignY=42&desc=template%20K8s%20pra%20frota%20de%20bots%20Claude%20Code&descAlignY=68&descSize=14" width="100%" />
+</p>
 
-Designed for the case where you want multiple long-lived Claude Code instances (one per Slack channel, one per team, one per integration) sharing a cluster without sharing state.
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com/?lines=%24+matheus%40devops%3A~%24+claude-code-on-k3s;%24+um+namespace+por+bot%2C+um+Deployment+por+bot;%24+personalidade-as-code+via+ConfigMap;%24+boot.sh+reconstr%C3%B3i+o+system+prompt+todo+restart&font=Fira%20Code&size=18&pause=1200&color=39D353&center=true&vCenter=true&width=720&height=45" />
+</p>
 
-## What you get
+<a id="-português"></a>
+
+## PT-BR
+
+```bash
+matheus@devops:~$ cat sobre.txt
+```
+
+Template Kubernetes pra rodar uma frota de bots [Claude Code](https://claude.com/claude-code) — **um bot por namespace, um Deployment por bot**, com workspace persistente, personalidade-as-code via ConfigMap, e um entrypoint `boot.sh` que reconstrói o system prompt a cada restart.
+
+Pensado pro caso onde você quer múltiplas instances Claude Code long-lived (uma por canal Slack, uma por time, uma por integração) compartilhando um cluster sem compartilhar estado.
+
+```bash
+matheus@devops:~$ ls stack/
+```
+
+![Kubernetes](https://img.shields.io/badge/-Kubernetes-0d1117?style=for-the-badge&logo=kubernetes&logoColor=39d353) ![K3s](https://img.shields.io/badge/-K3s-0d1117?style=for-the-badge&logo=k3s&logoColor=39d353) ![Claude](https://img.shields.io/badge/-Claude-0d1117?style=for-the-badge&logo=anthropic&logoColor=39d353) ![Docker](https://img.shields.io/badge/-Docker-0d1117?style=for-the-badge&logo=docker&logoColor=39d353) ![Bash](https://img.shields.io/badge/-Bash-0d1117?style=for-the-badge&logo=gnubash&logoColor=39d353)
+
+```bash
+matheus@devops:~$ ls files/
+```
 
 ```
 manifests/
-├── 00-namespace.yaml.tmpl                  # claude-code-<bot>
-├── 10-pvcs.yaml.tmpl                       # persistent workspace
-├── 20-configmap-personality.yaml.tmpl      # SOUL.md + TOOLS.md
-├── 30-deployment.yaml.tmpl                 # pod with mounts + probes
-└── 40-secret.example.yaml                  # placeholders for tokens
+├── 00-namespace.yaml.tmpl              # claude-code-<bot>
+├── 10-pvcs.yaml.tmpl                   # workspace persistente
+├── 20-configmap-personality.yaml.tmpl  # SOUL.md + TOOLS.md
+├── 30-deployment.yaml.tmpl             # pod com mounts + probes
+└── 40-secret.example.yaml              # placeholders pros tokens
 entrypoint/
-├── boot.sh                                 # regen system prompt, then launch
-└── regen-system-prompt.sh                  # concat SOUL+TOOLS atomically
+├── boot.sh                              # regen do system prompt, depois launch
+└── regen-system-prompt.sh               # concat SOUL+TOOLS atomicamente
 examples/
-├── soul-example.md                         # personality starting point
-├── tools-example.md                        # tools doc starting point
-└── deploy-bot.sh                           # render + kubectl apply
+├── soul-example.md                      # ponto de partida da personalidade
+├── tools-example.md                     # ponto de partida da doc de tools
+└── deploy-bot.sh                        # render + kubectl apply
 docs/
-├── architecture.md                         # the volume & namespace model
-├── multi-bot-setup.md                      # running >1 bot
-└── troubleshooting.md                      # the failures you'll actually hit
+├── architecture.md                      # o modelo de volume & namespace
+├── multi-bot-setup.md                   # rodar >1 bot
+└── troubleshooting.md                   # as falhas que você vai ter
 ```
 
-Each `.yaml.tmpl` uses `envsubst`-style placeholders (`${BOT_NAME}`,
-`${WORKSPACE_SIZE}`, `${NODE_NAME}`, …). The `deploy-bot.sh` script renders
-them into `manifests/generated/<bot>/` and `kubectl apply`s.
+Cada `.yaml.tmpl` usa placeholders estilo `envsubst` (`${BOT_NAME}`, `${WORKSPACE_SIZE}`, `${NODE_NAME}`, …). O `deploy-bot.sh` renderiza pra `manifests/generated/<bot>/` e dá `kubectl apply`.
 
-## Quick start
+```bash
+matheus@devops:~$ ./quick-start.sh
+```
 
 ```bash
 git clone https://github.com/MatheusHenriquePrates/claude-code-on-k3s
 cd claude-code-on-k3s
 
-# Render manifests for one bot (does not apply)
+# Renderiza manifests pra um bot (não aplica)
 ./examples/deploy-bot.sh demo-bot
 
-# Inspect what got rendered
+# Inspeciona o que foi gerado
 ls manifests/generated/demo-bot/
 cat manifests/generated/demo-bot/30-deployment.yaml
 
-# Apply when you're ready
+# Aplica quando estiver pronto
 ./examples/deploy-bot.sh demo-bot --apply
 
-# Create the per-bot Secret (you must fill in the values)
+# Cria o Secret por-bot (você preenche os valores)
 cp manifests/40-secret.example.yaml secret.demo-bot.yaml
-$EDITOR secret.demo-bot.yaml          # set ANTHROPIC_API_KEY etc.
+$EDITOR secret.demo-bot.yaml   # ANTHROPIC_API_KEY etc.
 kubectl apply -f secret.demo-bot.yaml
 
-# Watch the bot come up
+# Acompanha o bot subir
 kubectl -n claude-code-demo-bot get pods -w
 ```
 
-Adding a second, third, fourth bot is the same three commands with a different name. Bots are independent — different namespace, different PV, different Secret, different ConfigMap.
+Adicionar bot 2, 3, 4 é os mesmos três comandos com nome diferente. Bots são independentes — namespace diferente, PV diferente, Secret diferente, ConfigMap diferente.
 
-## The "personality as code" pattern
+```bash
+matheus@devops:~$ cat personalidade-as-code.txt
+```
 
-Claude Code traditionally configures its instructions through files inside the working directory. That works for a single instance you operate by hand, but breaks down when you want:
+Claude Code tradicionalmente configura instruções por arquivos dentro do working directory. Isso funciona pra uma instance que você opera na mão, mas quebra quando você quer:
 
-- The personality to be versioned in git (not living in someone's home directory on the node)
-- Multiple bots with different personalities sharing the same image
-- Reverting a personality change to be `git revert` instead of "SSH to the node, find the workspace, open `system-prompt.txt`, paste yesterday's version"
+- Personalidade versionada em git (não vivendo no home dir de alguém no node)
+- Múltiplos bots com personalidades diferentes compartilhando a mesma imagem
+- Reverter mudança de personalidade ser `git revert` e não "SSH no node, acha o workspace, abre `system-prompt.txt`, cola a versão de ontem"
 
-The pattern this template enforces:
+O padrão que esse template impõe:
 
-1. **SOUL.md + TOOLS.md live in a Kubernetes ConfigMap.** They are declared in `manifests/20-configmap-personality.yaml.tmpl`, which means they're in your git repo. Editing the personality is editing the file, then `kubectl apply`.
-2. **The ConfigMap is mounted read-only at `/personality`.** The bot can read its own personality but cannot accidentally modify it.
-3. **`boot.sh` rebuilds `system-prompt.txt` from `/personality/*.md` on every container start.** That file lives in the workspace (persistent), so the running CLI sees it — but it's *always* a derived artifact, never the source of truth.
-4. **To change personality, edit the ConfigMap and restart the pod.** `kubectl -n <ns> rollout restart deploy/<bot>-claude-code` does it. `boot.sh` runs, rebuilds `system-prompt.txt`, and the bot loads with the new personality.
+1. **`SOUL.md` + `TOOLS.md` vivem num ConfigMap Kubernetes.** Declarados em `manifests/20-configmap-personality.yaml.tmpl`, ou seja, no seu git repo. Editar a personalidade é editar o arquivo e dar `kubectl apply`.
+2. **O ConfigMap é montado read-only em `/personality`.** O bot lê a própria personalidade mas não consegue modificar acidentalmente.
+3. **`boot.sh` reconstrói `system-prompt.txt` a partir de `/personality/*.md` a cada start do container.** Esse arquivo vive no workspace (persistente), então o CLI vê — mas é *sempre* um artefato derivado, nunca a source of truth.
+4. **Pra mudar personalidade, edita o ConfigMap e reinicia o pod.** `kubectl -n <ns> rollout restart deploy/<bot>-claude-code`.
 
-This is what makes `git revert` work end-to-end. Without step 3, the workspace's `system-prompt.txt` would drift from the ConfigMap content over time and you'd have no idea which version was actually running.
+É isso que faz o `git revert` funcionar end-to-end. Sem o passo 3, o `system-prompt.txt` do workspace ia derivar do ConfigMap e você não saberia qual versão tava rodando.
 
-## The volume model
+```bash
+matheus@devops:~$ cat volume-model.txt
+```
 
-Each pod has four volume mounts with very different lifetimes:
+Cada pod tem quatro mounts com lifetime muito diferente:
 
-| Mount | Type | Persists? | Why |
+| Mount | Tipo | Persiste? | Por quê |
 |---|---|---|---|
-| `/home/claude/app/workspace` | PersistentVolume (Retain) | **Yes** | Bot's working memory: SOUL.md, TOOLS.md, system-prompt.txt, scratch files, anything the bot writes |
-| `/personality` | ConfigMap (RO) | Versioned in git | Source of truth for personality; concatenated into workspace's system-prompt.txt on every boot |
-| `/home/claude/.claude` | emptyDir | No | Claude Code CLI's local state. Disposable — re-created on every pod start. Keeps the workspace clean. |
-| `/tmp` | emptyDir Memory | No | tmpfs. Prevents accidental writes from bloating the node's root partition. |
+| `/home/claude/app/workspace` | PersistentVolume (Retain) | **Sim** | Memória de trabalho do bot |
+| `/personality` | ConfigMap (RO) | Versionado em git | Source of truth da personalidade |
+| `/home/claude/.claude` | emptyDir | Não | Estado local do CLI Claude Code |
+| `/tmp` | emptyDir Memory | Não | tmpfs |
 
-The PV uses `persistentVolumeReclaimPolicy: Retain`. A clumsy `kubectl delete ns` cannot wipe weeks of accumulated workspace data — you need an explicit `delete pv` + `rm` on the node.
+O PV usa `persistentVolumeReclaimPolicy: Retain`. Um `kubectl delete ns` desajeitado não apaga semanas de workspace — precisa de `delete pv` explícito + `rm` no node.
 
-See [docs/architecture.md](docs/architecture.md) for a diagram and the reasoning behind one-namespace-per-bot.
+Veja [docs/architecture.md](docs/architecture.md) pro diagrama.
 
-## Configuration knobs
+```bash
+matheus@devops:~$ cat config-knobs.txt
+```
 
-`examples/deploy-bot.sh` exposes everything via env vars with sensible defaults:
+`examples/deploy-bot.sh` expõe tudo via env var:
 
-| Env var | Default | What |
+| Env var | Default | O quê |
 |---|---|---|
-| `BOT_NAME` | *(required positional arg)* | Used in namespace, PV, PVC, Deployment, Secret names |
-| `NODE_NAME` | `k3s-node-1` | Which node holds the local-path workspace |
-| `HOST_WORKSPACE_PATH` | `/opt/claude-code-bots` | Parent directory on the node for all bots' workspaces |
-| `WORKSPACE_SIZE` | `5Gi` | PV size — increase if the bot writes large files |
-| `BOT_IMAGE` | `claude-code-bot:latest` | Your bot container image |
-| `IMAGE_PULL_POLICY` | `IfNotPresent` | Set to `Never` for local-built images on the node |
-| `MEMORY_LIMIT` | `4Gi` | Container memory limit |
-| `CPU_LIMIT` | `1000m` | Container CPU limit |
-| `LIVENESS_PROCESS_PATTERN` | `node.*bridge.js` | `pgrep -f` pattern for the liveness probe |
-
-Override any of them before calling `deploy-bot.sh`:
+| `BOT_NAME` | *(arg posicional obrigatório)* | Usado em namespace, PV, PVC, Deployment, Secret |
+| `NODE_NAME` | `k3s-node-1` | Qual node hospeda o workspace local-path |
+| `HOST_WORKSPACE_PATH` | `/opt/claude-code-bots` | Diretório pai no node |
+| `WORKSPACE_SIZE` | `5Gi` | Tamanho do PV |
+| `BOT_IMAGE` | `claude-code-bot:latest` | Imagem do container |
+| `IMAGE_PULL_POLICY` | `IfNotPresent` | `Never` pra imagem local |
+| `MEMORY_LIMIT` | `4Gi` | Limite de memória |
+| `CPU_LIMIT` | `1000m` | Limite de CPU |
+| `LIVENESS_PROCESS_PATTERN` | `node.*bridge.js` | Pattern `pgrep -f` pro liveness |
 
 ```bash
 WORKSPACE_SIZE=20Gi MEMORY_LIMIT=8Gi NODE_NAME=k3s-big-node \
   ./examples/deploy-bot.sh heavy-bot --apply
 ```
 
-## Building the bot image
+```bash
+matheus@devops:~$ cat build-bot-image.txt
+```
 
-This template doesn't ship a Dockerfile because the bot image is your own — the wrappers, bridges, and personality entrypoints vary too much. What it *does* assume:
+Esse template não inclui Dockerfile porque a imagem do bot é sua. O que ele assume:
 
-1. The image installs the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI as the user `claude`.
-2. The user `claude` exists with a home directory at `/home/claude`.
-3. The image's entrypoint or CMD invokes `entrypoint/boot.sh` from this repo (or your equivalent that rebuilds `system-prompt.txt`).
-4. Your bot's actual main process (Telegram bridge, Slack bridge, scheduled task runner, etc.) is what `boot.sh` `exec`s to at the end. Override via `BOT_ENTRYPOINT_CMD` env var.
+1. A imagem instala o [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI como user `claude`.
+2. O user `claude` existe com home em `/home/claude`.
+3. O entrypoint ou CMD da imagem invoca `entrypoint/boot.sh`.
+4. O processo principal do bot é o que o `boot.sh` dá `exec` no fim. Override via env `BOT_ENTRYPOINT_CMD`.
 
-A minimal example:
+Exemplo mínimo:
 
 ```dockerfile
 FROM node:20-bookworm
 
-# Install Claude Code CLI as user "claude"
 RUN useradd -m -s /bin/bash claude
 USER claude
 RUN npm install -g @anthropic/claude-code
 
-# Bring in the entrypoint from this template
 USER root
 COPY entrypoint/ /entrypoint/
 RUN chmod +x /entrypoint/*.sh
 
-# Your bridge code goes here
 COPY app/ /app/
 ENV BOT_ENTRYPOINT_CMD="node /app/bridge.js"
 
@@ -144,27 +175,133 @@ USER claude
 ENTRYPOINT ["/entrypoint/boot.sh"]
 ```
 
-## Removing a bot
+```bash
+matheus@devops:~$ ./remove-bot.sh
+```
 
 ```bash
 BOT=demo-bot
 
-# Workload only (workspace stays — re-deploying the bot resumes its state):
+# Só o workload (workspace fica):
 kubectl delete ns claude-code-${BOT}
 
-# Workload + workspace + on-disk data:
+# Workload + workspace + dado em disco:
 kubectl delete ns claude-code-${BOT}
 kubectl delete pv cc-${BOT}-workspace
 ssh <node> "sudo rm -rf /opt/claude-code-bots/${BOT}/workspace"
 ```
 
-## What this is NOT
+```bash
+matheus@devops:~$ cat o-que-NAO-e.txt
+```
 
-- **Not an operator.** There's no controller watching CRDs. Bots are static manifests applied by hand or by your CI. If you want declarative reconciliation, wrap this in Flux/ArgoCD or write a real operator.
-- **Not a Helm chart.** The templating is `envsubst`, deliberately. Helm adds value when you have hundreds of bots; for tens, the friction of values.yaml outweighs the gain.
-- **Not a way to scale one bot horizontally.** Claude Code maintains per-process state — two replicas with the same workspace will corrupt each other. The `replicas: 1` and `strategy: Recreate` are deliberate.
-- **Not opinionated about your bridge.** Telegram, Slack, WhatsApp, scheduled cron, MCP server — the template is agnostic. The Deployment just runs `BOT_ENTRYPOINT_CMD` and probes for a process pattern.
+- **Não é operator.** Não tem controller olhando CRD. Manifests estáticos aplicados na mão ou pelo CI.
+- **Não é Helm chart.** A templatização é `envsubst`, deliberadamente.
+- **Não é jeito de escalar um bot horizontalmente.** `replicas: 1` + `strategy: Recreate` deliberados — duas réplicas no mesmo workspace se corrompem.
+- **Não é opinativo sobre seu bridge.** Telegram, Slack, WhatsApp, cron, MCP — agnóstico.
 
-## License
+```bash
+matheus@devops:~$ cat LICENSE
+```
+
+MIT. Veja [LICENSE](LICENSE).
+
+```bash
+matheus@devops:~$ contact
+```
+
+[![LinkedIn](https://img.shields.io/badge/-LinkedIn-0d1117?style=for-the-badge&logo=linkedin&logoColor=39d353)](https://www.linkedin.com/in/matheus-henrique-prates-586328234/)
+[![Email](https://img.shields.io/badge/-Email-0d1117?style=for-the-badge&logo=gmail&logoColor=39d353)](mailto:mathues12398henrique@gmail.com)
+
+```bash
+matheus@devops:~$ _
+```
+
+---
+
+<a id="-english"></a>
+
+## EN
+
+```bash
+matheus@devops:~$ cat about.txt
+```
+
+A Kubernetes template for running a fleet of [Claude Code](https://claude.com/claude-code) bots — **one bot per namespace, one Deployment per bot**, with persistent workspace, personality-as-code via ConfigMap, and a `boot.sh` entrypoint that rebuilds the system prompt at every restart.
+
+Designed for multiple long-lived Claude Code instances (one per Slack channel, team, or integration) sharing a cluster without sharing state.
+
+```bash
+matheus@devops:~$ ls stack/
+```
+
+![Kubernetes](https://img.shields.io/badge/-Kubernetes-0d1117?style=for-the-badge&logo=kubernetes&logoColor=39d353) ![K3s](https://img.shields.io/badge/-K3s-0d1117?style=for-the-badge&logo=k3s&logoColor=39d353) ![Claude](https://img.shields.io/badge/-Claude-0d1117?style=for-the-badge&logo=anthropic&logoColor=39d353) ![Docker](https://img.shields.io/badge/-Docker-0d1117?style=for-the-badge&logo=docker&logoColor=39d353) ![Bash](https://img.shields.io/badge/-Bash-0d1117?style=for-the-badge&logo=gnubash&logoColor=39d353)
+
+```bash
+matheus@devops:~$ ./quick-start.sh
+```
+
+```bash
+git clone https://github.com/MatheusHenriquePrates/claude-code-on-k3s
+cd claude-code-on-k3s
+
+./examples/deploy-bot.sh demo-bot
+./examples/deploy-bot.sh demo-bot --apply
+
+cp manifests/40-secret.example.yaml secret.demo-bot.yaml
+$EDITOR secret.demo-bot.yaml
+kubectl apply -f secret.demo-bot.yaml
+
+kubectl -n claude-code-demo-bot get pods -w
+```
+
+```bash
+matheus@devops:~$ cat personality-as-code.txt
+```
+
+1. **`SOUL.md` + `TOOLS.md` live in a Kubernetes ConfigMap** — versioned in git.
+2. **Mounted read-only at `/personality`.**
+3. **`boot.sh` rebuilds `system-prompt.txt` from `/personality/*.md` on every container start.**
+4. **Change personality: edit ConfigMap, restart pod.**
+
+This is what makes `git revert` work end-to-end.
+
+```bash
+matheus@devops:~$ cat volume-model.txt
+```
+
+| Mount | Type | Persists? | Why |
+|---|---|---|---|
+| `/home/claude/app/workspace` | PersistentVolume (Retain) | **Yes** | Bot's working memory |
+| `/personality` | ConfigMap (RO) | Versioned in git | Source of truth for personality |
+| `/home/claude/.claude` | emptyDir | No | Claude Code CLI's local state |
+| `/tmp` | emptyDir Memory | No | tmpfs |
+
+```bash
+matheus@devops:~$ cat what-this-is-NOT.txt
+```
+
+- **Not an operator.** No controller watching CRDs.
+- **Not a Helm chart.** Templating is `envsubst`, deliberately.
+- **Not a way to scale one bot horizontally.** `replicas: 1`, `strategy: Recreate`.
+- **Not opinionated about your bridge.**
+
+```bash
+matheus@devops:~$ cat LICENSE
+```
 
 MIT. See [LICENSE](LICENSE).
+
+```bash
+matheus@devops:~$ contact
+```
+
+[![LinkedIn](https://img.shields.io/badge/-LinkedIn-0d1117?style=for-the-badge&logo=linkedin&logoColor=39d353)](https://www.linkedin.com/in/matheus-henrique-prates-586328234/) [![Email](https://img.shields.io/badge/-Email-0d1117?style=for-the-badge&logo=gmail&logoColor=39d353)](mailto:mathues12398henrique@gmail.com)
+
+```bash
+matheus@devops:~$ _
+```
+
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:39d353,100:0d1117&height=120&section=footer" width="100%" />
+</p>
